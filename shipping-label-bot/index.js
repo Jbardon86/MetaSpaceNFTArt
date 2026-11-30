@@ -3,6 +3,7 @@
 //   1. buy USPS Ground Advantage labels for paid, unfulfilled orders
 //   2. save label + 4x6 packing slip PDFs to OneDrive (docs.js) -> tag "docs-saved"
 //   3. write tracking numbers into SOS sales receipts       -> tag "sos-saved"
+//   4. health check (health.js): any stuck order fails the run -> Render emails
 // Every run: find paid, unfulfilled, open Shopify orders and buy a
 // USPS Ground Advantage label for each (Shopify Shipping, charged to the
 // store's Shopify billing). Tags each order "auto-labeled" or "label-error".
@@ -26,6 +27,7 @@
 // "sos-error" when something doesn't match (a person must look).
 
 import { syncDocs } from "./docs.js";
+import { checkHealth } from "./health.js";
 
 const SHOP = process.env.SHOPIFY_SHOP;
 const API = `https://${SHOP}.myshopify.com/admin/api/2026-10/graphql.json`;
@@ -215,6 +217,11 @@ async function main() {
   } catch (e) { console.error(`DOCS step failed: ${e.message}`); process.exitCode = 1; }
 
   try { await syncSos(); } catch (e) { console.error(`SOS step failed: ${e.message}`); process.exitCode = 1; }
+
+  try {
+    const h = await checkHealth({ gql });
+    if (!h.ok) process.exitCode = 1; // failed run -> Render "cron job failed" email
+  } catch (e) { console.error(`HEALTH check failed: ${e.message}`); process.exitCode = 1; }
   console.log("Run end.");
 }
 
