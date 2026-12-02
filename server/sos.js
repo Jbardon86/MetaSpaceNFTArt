@@ -193,7 +193,7 @@ async function getCatalog({ force = false } = {}) {
 // back to prove the save worked and nothing else changed.
 // SOS's update (PUT) REPLACES the whole receipt, so we always send back the
 // full object we just read, changing only trackingNumber.
-// Returns { result: 'saved'|'already'|'preview'|'mismatch', ... }.
+// Returns { result: 'saved'|'already'|'preview'|'mismatch'|'notready', ... }.
 const unwrap = (j) => (j && j.data && !Array.isArray(j.data) ? j.data : j);
 
 async function saveTracking({ order, tracking, customer, total, dryRun }) {
@@ -211,6 +211,13 @@ async function saveTracking({ order, tracking, customer, total, dryRun }) {
   if (Math.abs(Number(rec.total) - Number(total)) > 0.01) problems.push(`total is ${rec.total}, Shopify total is ${total}`);
   const existing = String(rec.trackingNumber || '').trim();
   if (existing && existing !== tracking) problems.push(`receipt already has a different tracking number (${existing})`);
+  // A Target+ receipt starts out in SOS as "Shopify Customer" and is switched to
+  // "Target+" a little later. If that is the only problem, it isn't a real
+  // mismatch yet: tell the bot to retry on a later run instead of flagging it.
+  const notYetTarget = customer === 'Target+' && (rec.customer?.name || '').trim() === 'Shopify Customer';
+  if (problems.length === 1 && notYetTarget) {
+    return { result: 'notready', receipt: num, reason: problems[0] };
+  }
   if (problems.length) return { result: 'mismatch', receipt: num, reason: problems.join('; ') };
   if (existing === tracking) return { result: 'already', receipt: num };
   if (dryRun) return { result: 'preview', receipt: num, fields: Object.keys(rec).sort() };
