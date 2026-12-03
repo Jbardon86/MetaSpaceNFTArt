@@ -160,8 +160,9 @@ async function syncSos() {
     if (!live) continue;
     if (out.result === "saved" || out.result === "already") await sosTag(o.id, ["sos-saved"]);
     else if (out.result === "mismatch") await sosTag(o.id, ["sos-error"]);
-    else if (out.result === "notfound" && Date.now() - Date.parse(o.createdAt) > 86400000) await sosTag(o.id, ["sos-error"]);
-    // "error" / recent "notfound": leave untagged, retry next run
+    else if ((out.result === "notfound" || out.result === "notready") && Date.now() - Date.parse(o.createdAt) > 86400000) await sosTag(o.id, ["sos-error"]);
+    // "error" / recent "notfound" / recent "notready" (Target+ receipt still on
+    // "Shopify Customer" in SOS): leave untagged, retry next run
   }
 }
 
